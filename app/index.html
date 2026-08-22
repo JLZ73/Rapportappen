@@ -231,6 +231,7 @@ nav.bottomnav button.active{color:var(--moss);}
 .map-viewport{
   position:relative; width:100%; height:min(48vh,420px); border-radius:14px; overflow:hidden;
   background:#dcdad0; border:1px solid var(--line); touch-action:none; margin-bottom:10px;
+  isolation:isolate;
 }
 .map-tilelayer{position:absolute; left:0; top:0; will-change:transform; z-index:1;}
 .map-tilelayer img{position:absolute; width:256px; height:256px; display:block; user-select:none; -webkit-user-drag:none; pointer-events:none;}
@@ -240,11 +241,13 @@ nav.bottomnav button.active{color:var(--moss);}
 }
 .map-attribution{
   position:absolute; right:4px; bottom:2px; font-size:9.5px; background:rgba(255,255,255,.75);
-  padding:1px 5px; border-radius:4px; color:#333; z-index:6; max-width:70%; text-align:right;
+  padding:1px 5px; border-radius:4px; color:#333; z-index:10; max-width:70%; text-align:right;
+  transform:translateZ(0);
 }
 .map-layer-toggle{
-  position:absolute; left:8px; top:8px; z-index:6; display:flex; background:rgba(255,255,255,.92);
+  position:absolute; left:8px; top:8px; z-index:10; display:flex; background:rgba(255,255,255,.92);
   border-radius:8px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,.25);
+  transform:translateZ(0);
 }
 .map-layer-btn{
   border:none; background:none; padding:7px 12px; font-size:12px; font-weight:600; color:var(--ink-soft); cursor:pointer;
