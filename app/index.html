@@ -317,6 +317,22 @@ nav.bottomnav button.active{color:var(--moss);}
   flex:0 0 auto; background:var(--moss); color:#fff; border:none; border-radius:9px;
   padding:10px 12px; font-size:12px; font-weight:700; cursor:pointer; line-height:1.25; text-align:center;
 }
+.acc-modal{
+  position:fixed; inset:0; z-index:50; background:rgba(20,16,6,.45);
+  display:flex; align-items:flex-end; justify-content:center;
+}
+.acc-sheet{
+  width:100%; max-width:560px; background:#fff; border-radius:18px 18px 0 0;
+  padding:20px 18px calc(20px + env(safe-area-inset-bottom)); box-shadow:0 -4px 20px rgba(40,32,10,.2);
+  max-height:80vh; display:flex; flex-direction:column;
+}
+.acc-sheet h3{margin:0 0 6px;}
+.acc-options{display:flex; flex-wrap:wrap; gap:8px; overflow-y:auto; padding-bottom:2px;}
+.acc-options button{
+  flex:0 0 auto; background:var(--paper-dim); border:1px solid var(--line); color:var(--ink);
+  border-radius:20px; padding:9px 14px; font-size:14px; font-weight:600; cursor:pointer;
+}
+.acc-options button:active{opacity:.8;}
 .link-item{
   background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:10px;
   box-shadow:var(--shadow); display:flex; align-items:center; gap:10px;
@@ -433,6 +449,15 @@ a.hidden-download{display:none;}
       <div class="map-bottom-bar">
         <button type="button" class="btn-secondary" id="mapCancelBtn" style="margin-top:0">Avbryt</button>
         <button type="button" class="btn-primary" id="mapConfirmBtn">Använd den här platsen</button>
+      </div>
+
+      <div class="acc-modal" id="accuracyModal" style="display:none;">
+        <div class="acc-sheet">
+          <h3>Ange noggrannhet</h3>
+          <p class="hint" style="margin:0 0 12px;">Hur nogrann är den valda positionen? Detta måste anges innan platsen sparas.</p>
+          <div class="acc-options" id="accuracyOptions"></div>
+          <button type="button" class="btn-secondary" id="accuracyCancelBtn" style="margin-top:14px;">Avbryt</button>
+        </div>
       </div>
     </section>
 
@@ -839,7 +864,7 @@ function initMapDragHandlers(){
       gesture = {
         type:'pinch', startDist:dist(a,b), startMid:mid(a,b),
         startZoom:state.mapZoom, startLon:state.mapCenter.lon, startLat:state.mapCenter.lat,
-        scale:1
+        scale:1, dx:0, dy:0
       };
       layer.style.transformOrigin = `${gesture.startMid.x}px ${gesture.startMid.y}px`;
     }
@@ -858,7 +883,7 @@ function initMapDragHandlers(){
       renderMapTiles();
     } else if(gesture.type === 'pinch'){
       const vw = viewport.clientWidth, vh = viewport.clientHeight;
-      const {startZoom, startLon, startLat, startMid, scale} = gesture;
+      const {startZoom, startLon, startLat, startMid, scale, dx=0, dy=0} = gesture;
       let newZoom = Math.round(startZoom + Math.log2(scale));
       newZoom = Math.max(MAP_MIN_ZOOM, Math.min(MAP_MAX_ZOOM, newZoom));
       // v\u00e4rldskoordinaten under fingrarnas mittpunkt vid start, i ursprunglig zoom
@@ -868,11 +893,14 @@ function initMapDragHandlers(){
       const worldYAtMid = topLeftY0 + startMid.y;
       const lonAtMid = worldXToLon(worldXAtMid, startZoom);
       const latAtMid = worldYToLat(worldYAtMid, startZoom);
-      // r\u00e4kna ut nytt centrum s\u00e5 att samma geografiska punkt hamnar under mittpunkten igen
+      // fingrarnas mittpunkt kan ha flyttat sig (panorering under nyp-zoomen) \u2013
+      // samma geografiska punkt ska hamna under den SLUTLIGA mittpunkten, inte startpunkten.
+      const curMidX = startMid.x + dx;
+      const curMidY = startMid.y + dy;
       const worldXAtMidNew = lonToWorldX(lonAtMid, newZoom);
       const worldYAtMidNew = latToWorldY(latAtMid, newZoom);
-      const newCenterWorldX = worldXAtMidNew - startMid.x + vw/2;
-      const newCenterWorldY = worldYAtMidNew - startMid.y + vh/2;
+      const newCenterWorldX = worldXAtMidNew - curMidX + vw/2;
+      const newCenterWorldY = worldYAtMidNew - curMidY + vh/2;
       state.mapCenter = { lat: worldYToLat(newCenterWorldY, newZoom), lon: worldXToLon(newCenterWorldX, newZoom) };
       state.mapZoom = newZoom;
       layer.style.transform = '';
@@ -898,8 +926,11 @@ function initMapDragHandlers(){
     } else if(gesture.type === 'pinch' && activePointers.size >= 2){
       const pts = [...activePointers.values()];
       const currentDist = dist(pts[0], pts[1]);
+      const currentMid = mid(pts[0], pts[1]);
       gesture.scale = currentDist / gesture.startDist;
-      layer.style.transform = `scale(${gesture.scale})`;
+      gesture.dx = currentMid.x - gesture.startMid.x;
+      gesture.dy = currentMid.y - gesture.startMid.y;
+      layer.style.transform = `translate(${gesture.dx}px, ${gesture.dy}px) scale(${gesture.scale})`;
     }
   });
   const release = e=>{
@@ -965,16 +996,30 @@ document.getElementById('mapUseGpsBtn')?.addEventListener('click', ()=>{
 });
 document.getElementById('mapConfirmBtn')?.addEventListener('click', async ()=>{
   if(!state.mapCenter) return;
-  const {nord, ost} = wgs84ToSweref99TM(state.mapCenter.lat, state.mapCenter.lon);
-  state.formValues['Nord'] = nord;
-  state.formValues['Ost'] = ost;
-  // Noggrannhet ska alltid anges manuellt n\u00e4r positionen kommer fr\u00e5n kartan.
-  delete state.formValues['Noggrannhet'];
-  state.coordSource = 'map';
-  setView('form');
-  await renderForm();
-  startWatch();
+  openAccuracyModal();
 });
+function openAccuracyModal(){
+  const modal = document.getElementById('accuracyModal');
+  const opts = document.getElementById('accuracyOptions');
+  const list = LOOKUPS.Noggrannhet || [];
+  opts.innerHTML = list.map(v=>`<button type="button" data-v="${xmlEscape(v)}">${xmlEscape(v)}</button>`).join('');
+  opts.querySelectorAll('button').forEach(b=>b.addEventListener('click', async ()=>{
+    const {nord, ost} = wgs84ToSweref99TM(state.mapCenter.lat, state.mapCenter.lon);
+    state.formValues['Nord'] = nord;
+    state.formValues['Ost'] = ost;
+    state.formValues['Noggrannhet'] = b.dataset.v;
+    state.coordSource = 'map';
+    closeAccuracyModal();
+    setView('form');
+    await renderForm();
+    startWatch();
+  }));
+  modal.style.display = 'flex';
+}
+function closeAccuracyModal(){
+  document.getElementById('accuracyModal').style.display = 'none';
+}
+document.getElementById('accuracyCancelBtn')?.addEventListener('click', closeAccuracyModal);
 async function runMapSearch(){
   const q = document.getElementById('mapSearchInput').value.trim();
   const statusEl = document.getElementById('mapStatus');
