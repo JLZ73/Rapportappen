@@ -1955,7 +1955,7 @@ function renderMedobsChips(){
 async function saveEntry(sendToReported=false){
   const cat = state.category;
   const realCat = fieldCategoryFor(cat);
-  if(cat === BELAGG_CATEGORY && !String(state.formValues['Samlings-nummer']||'').trim()){
+  if(cat === BELAGG_CATEGORY && state.editingId == null && !String(state.formValues['Samlings-nummer']||'').trim()){
     state.formValues['Samlings-nummer'] = await getNextBelaggNumber();
   }
   const missingRequired = [];
