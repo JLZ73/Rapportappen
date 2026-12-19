@@ -465,7 +465,7 @@ a.hidden-download{display:none;}
     </section>
 
     <section class="view" id="view-settings">
-      <div class="hint" id="appVersionStamp" style="margin:0 0 12px;text-align:right;">Senast ändrad: 2026-12-19 16:06</div>
+      <div class="hint" id="appVersionStamp" style="margin:0 0 12px;text-align:right;">Senast ändrad: 2026-12-19 16:24</div>
       <div class="settings-cats" id="settingsCats"></div>
       <div class="person-manager" id="belaggPrefixBox" style="display:none;">
         <h3>Löpnummer för Samlings-nummer</h3>
@@ -478,6 +478,7 @@ a.hidden-download{display:none;}
       </div>
       <div class="person-manager">
         <h3>Sparade medobservatörer</h3>
+        <p class="hint" style="margin:0 0 10px;">Gäller alla artgrupper. Du kan spara hur många namn du vill.</p>
         <div class="chips" id="personChips"></div>
         <div class="add-row">
           <input type="text" id="newPersonInput" placeholder="Namn på medobservatör">
@@ -1726,7 +1727,8 @@ async function renderForm(){
   for(const fname of fields){
     const forceVisible = (fname === 'Noggrannhet' && (state.coordSource === 'map' || state.coordSource === 'manual'))
       || (fname === 'Samlings-nummer' && cat === BELAGG_CATEGORY);
-    const visible = forceVisible || await getVisibility(cat, fname);
+    // Med-observatör visas alltid, i alla artgrupper (personlistan är gemensam).
+    const visible = forceVisible || fname === MEDOBS_FIELD || await getVisibility(cat, fname);
     if(!visible) continue;
     const kind = classifyField(fname);
     const field = document.createElement('div');
@@ -1813,7 +1815,7 @@ async function renderForm(){
       const chips = document.createElement('div'); chips.className='chips'; chips.id='medobsChips';
       const acWrap = document.createElement('div'); acWrap.className = 'autocomplete-wrap';
       const addRow = document.createElement('div'); addRow.className='add-row';
-      addRow.innerHTML = `<input type="text" id="medobsInput" placeholder="Namn (max 10 personer)" autocomplete="off" autocapitalize="words" spellcheck="false">
+      addRow.innerHTML = `<input type="text" id="medobsInput" placeholder="Namn på medobservat\u00f6r" autocomplete="off" autocapitalize="words" spellcheck="false">
         <button type="button" id="medobsAdd">+</button>`;
       const suggBox = document.createElement('div'); suggBox.className = 'species-suggestions';
       acWrap.appendChild(addRow);
@@ -1827,7 +1829,7 @@ async function renderForm(){
       function addMedobs(name){
         const v = String(name||'').trim();
         if(!v) return;
-        if(state.medobs.length >= 10){ showToast('Max 10 medobservat\u00f6rer.'); return; }
+        if(state.medobs.length >= 10 && !state.medobs.includes(v)){ showToast('Max 10 medobservat\u00f6rer per fynd (s\u00e5 m\u00e5nga kolumner finns i Artportalens mall).'); return; }
         if(!state.medobs.includes(v)) state.medobs.push(v);
         inp.value = '';
         renderMedobsChips();
@@ -2295,6 +2297,7 @@ async function renderSettings(){
   fieldsEl.innerHTML = '';
   const cat = state.settingsCat;
   for(const fname of fieldsForCategory(cat)){
+    if(fname === MEDOBS_FIELD) continue; // alltid synligt i alla artgrupper
     const visible = await getVisibility(cat, fname);
     const row = document.createElement('div');
     row.className = 'toggle-row';
