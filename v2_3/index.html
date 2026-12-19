@@ -26,7 +26,7 @@
   --shadow:0 2px 10px rgba(40,32,10,.08);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
-html,body{height:100%;}
+html,body{height:100%; overflow-x:hidden;}
 body{
   margin:0;
   background:var(--paper);
@@ -34,6 +34,7 @@ body{
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
   -webkit-font-smoothing:antialiased;
   overscroll-behavior-y:none;
+  overflow-x:hidden;
 }
 #app{
   max-width:560px;
@@ -60,7 +61,7 @@ header.topbar h1{
   font-family: Georgia, "Iowan Old Style", serif;
 }
 header.topbar .sub{font-size:12px;opacity:.85;font-weight:400;}
-main{flex:1; padding:16px 16px 24px;}
+main{flex:1; padding:16px 16px 24px; min-width:0;}
 
 /* Home grid */
 .hero{
@@ -123,6 +124,9 @@ nav.bottomnav button.active{color:var(--moss);}
   width:100%; padding:12px 12px; border:1px solid var(--line); border-radius:10px;
   font-size:16px; background:#fff; color:var(--ink); font-family:inherit;
 }
+.field input[type=date], .field input[type=time]{min-width:0; max-width:100%;}
+.native-input-clip{width:100%; max-width:100%; overflow:hidden; border-radius:10px;}
+.native-input-clip input{display:block; border-radius:10px;}
 .field textarea{min-height:70px; resize:vertical;}
 .field .hint{font-size:11px; color:var(--ink-soft); margin-top:5px;}
 .field .autocomplete-wrap{position:relative;}
@@ -227,20 +231,23 @@ nav.bottomnav button.active{color:var(--moss);}
 .map-viewport{
   position:relative; width:100%; height:min(48vh,420px); border-radius:14px; overflow:hidden;
   background:#dcdad0; border:1px solid var(--line); touch-action:none; margin-bottom:10px;
+  isolation:isolate;
 }
-.map-tilelayer{position:absolute; left:0; top:0; will-change:transform;}
+.map-tilelayer{position:absolute; left:0; top:0; will-change:transform; z-index:1;}
 .map-tilelayer img{position:absolute; width:256px; height:256px; display:block; user-select:none; -webkit-user-drag:none; pointer-events:none;}
 .map-pin{
-  position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); pointer-events:none;
-  filter:drop-shadow(0 1px 2px rgba(0,0,0,.5)); z-index:5;
+  position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) translateZ(0); pointer-events:none;
+  filter:drop-shadow(0 1px 2px rgba(0,0,0,.5)); z-index:15; will-change:transform;
 }
 .map-attribution{
   position:absolute; right:4px; bottom:2px; font-size:9.5px; background:rgba(255,255,255,.75);
-  padding:1px 5px; border-radius:4px; color:#333; z-index:6; max-width:70%; text-align:right;
+  padding:1px 5px; border-radius:4px; color:#333; z-index:10; max-width:70%; text-align:right;
+  transform:translateZ(0);
 }
 .map-layer-toggle{
-  position:absolute; left:8px; top:8px; z-index:6; display:flex; background:rgba(255,255,255,.92);
+  position:absolute; left:8px; top:8px; z-index:10; display:flex; background:rgba(255,255,255,.92);
   border-radius:8px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,.25);
+  transform:translateZ(0);
 }
 .map-layer-btn{
   border:none; background:none; padding:7px 12px; font-size:12px; font-weight:600; color:var(--ink-soft); cursor:pointer;
@@ -313,6 +320,22 @@ nav.bottomnav button.active{color:var(--moss);}
   flex:0 0 auto; background:var(--moss); color:#fff; border:none; border-radius:9px;
   padding:10px 12px; font-size:12px; font-weight:700; cursor:pointer; line-height:1.25; text-align:center;
 }
+.acc-modal{
+  position:fixed; inset:0; z-index:50; background:rgba(20,16,6,.45);
+  display:flex; align-items:flex-end; justify-content:center;
+}
+.acc-sheet{
+  width:100%; max-width:560px; background:#fff; border-radius:18px 18px 0 0;
+  padding:20px 18px calc(20px + env(safe-area-inset-bottom)); box-shadow:0 -4px 20px rgba(40,32,10,.2);
+  max-height:80vh; display:flex; flex-direction:column;
+}
+.acc-sheet h3{margin:0 0 6px;}
+.acc-options{display:flex; flex-wrap:wrap; gap:8px; overflow-y:auto; padding-bottom:2px;}
+.acc-options button{
+  flex:0 0 auto; background:var(--paper-dim); border:1px solid var(--line); color:var(--ink);
+  border-radius:20px; padding:9px 14px; font-size:14px; font-weight:600; cursor:pointer;
+}
+.acc-options button:active{opacity:.8;}
 .link-item{
   background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:10px;
   box-shadow:var(--shadow); display:flex; align-items:center; gap:10px;
@@ -430,6 +453,15 @@ a.hidden-download{display:none;}
         <button type="button" class="btn-secondary" id="mapCancelBtn" style="margin-top:0">Avbryt</button>
         <button type="button" class="btn-primary" id="mapConfirmBtn">Använd den här platsen</button>
       </div>
+
+      <div class="acc-modal" id="accuracyModal" style="display:none;">
+        <div class="acc-sheet">
+          <h3>Ange noggrannhet</h3>
+          <p class="hint" style="margin:0 0 12px;">Hur nogrann är den valda positionen? Detta måste anges innan platsen sparas.</p>
+          <div class="acc-options" id="accuracyOptions"></div>
+          <button type="button" class="btn-secondary" id="accuracyCancelBtn" style="margin-top:14px;">Avbryt</button>
+        </div>
+      </div>
     </section>
 
     <section class="view" id="view-settings">
@@ -475,6 +507,7 @@ a.hidden-download{display:none;}
         <button class="btn-primary" id="exportTsvBtn">Kopiera till urklipp</button>
         <div class="hint" id="tsvFallbackHint" style="display:none; margin-top:10px;"></div>
         <textarea id="tsvFallbackArea" style="display:none; width:100%; height:120px; margin-top:8px; font-size:12px;" readonly></textarea>
+        <a class="btn-primary" style="display:block; text-align:center; text-decoration:none; margin-top:10px; box-sizing:border-box;" href="https://artportalen.se/" target="_blank" rel="noopener">Öppna Artportalen</a>
       </div>
       <div class="export-card">
         <h3>Antal sparade fynd</h3>
@@ -599,7 +632,7 @@ function defaultVisibleSetFor(cat){
 }
 
 function classifyField(name){
-  if(name === 'Artnamn') return 'species';
+  if(name === 'Artnamn' || name === 'Art som substrat') return 'species';
   if(name === 'Ost' || name === 'Nord') return 'coord';
   if(DATE_FIELDS.has(name)) return 'date';
   if(TIME_FIELDS.has(name)) return 'time';
@@ -834,7 +867,7 @@ function initMapDragHandlers(){
       gesture = {
         type:'pinch', startDist:dist(a,b), startMid:mid(a,b),
         startZoom:state.mapZoom, startLon:state.mapCenter.lon, startLat:state.mapCenter.lat,
-        scale:1
+        scale:1, dx:0, dy:0
       };
       layer.style.transformOrigin = `${gesture.startMid.x}px ${gesture.startMid.y}px`;
     }
@@ -853,7 +886,7 @@ function initMapDragHandlers(){
       renderMapTiles();
     } else if(gesture.type === 'pinch'){
       const vw = viewport.clientWidth, vh = viewport.clientHeight;
-      const {startZoom, startLon, startLat, startMid, scale} = gesture;
+      const {startZoom, startLon, startLat, startMid, scale, dx=0, dy=0} = gesture;
       let newZoom = Math.round(startZoom + Math.log2(scale));
       newZoom = Math.max(MAP_MIN_ZOOM, Math.min(MAP_MAX_ZOOM, newZoom));
       // v\u00e4rldskoordinaten under fingrarnas mittpunkt vid start, i ursprunglig zoom
@@ -863,11 +896,14 @@ function initMapDragHandlers(){
       const worldYAtMid = topLeftY0 + startMid.y;
       const lonAtMid = worldXToLon(worldXAtMid, startZoom);
       const latAtMid = worldYToLat(worldYAtMid, startZoom);
-      // r\u00e4kna ut nytt centrum s\u00e5 att samma geografiska punkt hamnar under mittpunkten igen
+      // fingrarnas mittpunkt kan ha flyttat sig (panorering under nyp-zoomen) \u2013
+      // samma geografiska punkt ska hamna under den SLUTLIGA mittpunkten, inte startpunkten.
+      const curMidX = startMid.x + dx;
+      const curMidY = startMid.y + dy;
       const worldXAtMidNew = lonToWorldX(lonAtMid, newZoom);
       const worldYAtMidNew = latToWorldY(latAtMid, newZoom);
-      const newCenterWorldX = worldXAtMidNew - startMid.x + vw/2;
-      const newCenterWorldY = worldYAtMidNew - startMid.y + vh/2;
+      const newCenterWorldX = worldXAtMidNew - curMidX + vw/2;
+      const newCenterWorldY = worldYAtMidNew - curMidY + vh/2;
       state.mapCenter = { lat: worldYToLat(newCenterWorldY, newZoom), lon: worldXToLon(newCenterWorldX, newZoom) };
       state.mapZoom = newZoom;
       layer.style.transform = '';
@@ -893,8 +929,11 @@ function initMapDragHandlers(){
     } else if(gesture.type === 'pinch' && activePointers.size >= 2){
       const pts = [...activePointers.values()];
       const currentDist = dist(pts[0], pts[1]);
+      const currentMid = mid(pts[0], pts[1]);
       gesture.scale = currentDist / gesture.startDist;
-      layer.style.transform = `scale(${gesture.scale})`;
+      gesture.dx = currentMid.x - gesture.startMid.x;
+      gesture.dy = currentMid.y - gesture.startMid.y;
+      layer.style.transform = `translate(${gesture.dx}px, ${gesture.dy}px) scale(${gesture.scale})`;
     }
   });
   const release = e=>{
@@ -960,16 +999,30 @@ document.getElementById('mapUseGpsBtn')?.addEventListener('click', ()=>{
 });
 document.getElementById('mapConfirmBtn')?.addEventListener('click', async ()=>{
   if(!state.mapCenter) return;
-  const {nord, ost} = wgs84ToSweref99TM(state.mapCenter.lat, state.mapCenter.lon);
-  state.formValues['Nord'] = nord;
-  state.formValues['Ost'] = ost;
-  // Noggrannhet ska alltid anges manuellt n\u00e4r positionen kommer fr\u00e5n kartan.
-  delete state.formValues['Noggrannhet'];
-  state.coordSource = 'map';
-  setView('form');
-  await renderForm();
-  startWatch();
+  openAccuracyModal();
 });
+function openAccuracyModal(){
+  const modal = document.getElementById('accuracyModal');
+  const opts = document.getElementById('accuracyOptions');
+  const list = LOOKUPS.Noggrannhet || [];
+  opts.innerHTML = list.map(v=>`<button type="button" data-v="${xmlEscape(v)}">${xmlEscape(v)}</button>`).join('');
+  opts.querySelectorAll('button').forEach(b=>b.addEventListener('click', async ()=>{
+    const {nord, ost} = wgs84ToSweref99TM(state.mapCenter.lat, state.mapCenter.lon);
+    state.formValues['Nord'] = nord;
+    state.formValues['Ost'] = ost;
+    state.formValues['Noggrannhet'] = b.dataset.v;
+    state.coordSource = 'map';
+    closeAccuracyModal();
+    setView('form');
+    await renderForm();
+    startWatch();
+  }));
+  modal.style.display = 'flex';
+}
+function closeAccuracyModal(){
+  document.getElementById('accuracyModal').style.display = 'none';
+}
+document.getElementById('accuracyCancelBtn')?.addEventListener('click', closeAccuracyModal);
 async function runMapSearch(){
   const q = document.getElementById('mapSearchInput').value.trim();
   const statusEl = document.getElementById('mapStatus');
@@ -1598,6 +1651,18 @@ async function openForm(cat, existingEntry){
   startWatch();
 }
 
+// Senast sparade posts medobservatörer (alla artgrupper). Returnerar null om det inte finns
+// någon tidigare post, annars en lista \u2013 som kan vara tom om senaste fyndet saknade medobservat\u00f6rer.
+async function getLastMedobs(){
+  const all = await dbGetAll('entries');
+  all.sort((a,b)=> (b.updatedAt||b.createdAt||'').localeCompare(a.updatedAt||a.createdAt||''));
+  for(const e of all){
+    if(e.id === state.editingId) continue;
+    return Array.isArray(e.medobservatorer) ? e.medobservatorer.slice() : [];
+  }
+  return null;
+}
+
 async function getLastLocalName(){
   const all = await dbGetAll('entries');
   all.sort((a,b)=> (b.updatedAt||b.createdAt||'').localeCompare(a.updatedAt||a.createdAt||''));
@@ -1614,6 +1679,7 @@ async function renderForm(){
   const wrap = document.getElementById('formFields');
   wrap.innerHTML = '';
   const lastLocalName = await getLastLocalName();
+  const lastMedobs = await getLastMedobs();
 
   // Live noggrannhetsindikator \u2013 GPS-bevakning p\u00e5g\u00e5r hela tiden formul\u00e4ret \u00e4r \u00f6ppet.
   // Position + noggrannhet l\u00e5ses fast automatiskt n\u00e4r fyndet sparas, om inte
@@ -1744,21 +1810,60 @@ async function renderForm(){
       field.innerHTML = '';
       const label2 = document.createElement('label'); label2.textContent = fname; field.appendChild(label2);
       const chips = document.createElement('div'); chips.className='chips'; chips.id='medobsChips';
+      const acWrap = document.createElement('div'); acWrap.className = 'autocomplete-wrap';
       const addRow = document.createElement('div'); addRow.className='add-row';
-      addRow.innerHTML = `<input type="text" id="medobsInput" placeholder="Namn (max 10 personer)" list="peopleList">
+      addRow.innerHTML = `<input type="text" id="medobsInput" placeholder="Namn (max 10 personer)" autocomplete="off" autocapitalize="words" spellcheck="false">
         <button type="button" id="medobsAdd">+</button>`;
-      const dl = document.createElement('datalist'); dl.id='peopleList';
-      getPeople().then(list=>{ dl.innerHTML = list.map(p=>`<option value="${xmlEscape(p)}">`).join(''); });
+      const suggBox = document.createElement('div'); suggBox.className = 'species-suggestions';
+      acWrap.appendChild(addRow);
+      acWrap.appendChild(suggBox);
       field.appendChild(chips);
-      field.appendChild(addRow);
-      field.appendChild(dl);
+      field.appendChild(acWrap);
       wrap.appendChild(field);
       renderMedobsChips();
-      addRow.querySelector('#medobsAdd').addEventListener('click', ()=>{
-        const inp = document.getElementById('medobsInput');
-        const v = inp.value.trim();
-        if(v && state.medobs.length < 10){ state.medobs.push(v); inp.value=''; renderMedobsChips(); }
-      });
+
+      const inp = addRow.querySelector('#medobsInput');
+      function addMedobs(name){
+        const v = String(name||'').trim();
+        if(!v) return;
+        if(state.medobs.length >= 10){ showToast('Max 10 medobservat\u00f6rer.'); return; }
+        if(!state.medobs.includes(v)) state.medobs.push(v);
+        inp.value = '';
+        renderMedobsChips();
+        // spara direkt i personlistan s\u00e5 att namnet f\u00f6resl\u00e5s n\u00e4sta g\u00e5ng
+        getPeople().then(async list=>{ if(!list.includes(v)){ list.push(v); await savePeople(list); } });
+      }
+      async function showMedobsSuggestions(){
+        const q = inp.value.trim().toLowerCase();
+        const people = await getPeople();
+        const matches = people.filter(p=>!state.medobs.includes(p) && (!q || p.toLowerCase().includes(q)));
+        suggBox.innerHTML = '';
+        if(!matches.length){ suggBox.classList.remove('open'); return; }
+        matches.forEach(p=>{
+          const item = document.createElement('div');
+          item.className = 'species-suggestion-item';
+          item.textContent = p;
+          item.addEventListener('mousedown', e=>e.preventDefault());
+          item.addEventListener('click', ()=>{ addMedobs(p); suggBox.classList.remove('open'); });
+          suggBox.appendChild(item);
+        });
+        suggBox.classList.add('open');
+      }
+      inp.addEventListener('focus', showMedobsSuggestions);
+      inp.addEventListener('input', showMedobsSuggestions);
+      inp.addEventListener('blur', ()=>setTimeout(()=>suggBox.classList.remove('open'), 150));
+      inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); addMedobs(inp.value); } });
+      addRow.querySelector('#medobsAdd').addEventListener('click', ()=>addMedobs(inp.value));
+
+      if(lastMedobs !== null){
+        const nb = document.createElement('button');
+        nb.type='button'; nb.className='now-btn';
+        nb.textContent = lastMedobs.length
+          ? `Anv\u00e4nd senaste: \u201c${lastMedobs.join(', ')}\u201d`
+          : 'Anv\u00e4nd senaste: (inga medobservat\u00f6rer)';
+        nb.addEventListener('click', ()=>{ state.medobs = lastMedobs.slice(); renderMedobsChips(); });
+        field.appendChild(nb);
+      }
       continue;
     }
 
@@ -1841,22 +1946,28 @@ async function renderForm(){
         : 'Fylls i automatiskt fr\u00e5n GPS:ens noggrannhet n\u00e4r du sparar. Kan \u00e4ndras manuellt, eller v\u00e4lj fr\u00e5n listan (tryck i f\u00e4ltet).';
       field.appendChild(hint);
     } else if(kind === 'date'){
+      const dateWrap = document.createElement('div');
+      dateWrap.className = 'native-input-clip';
       const inp = document.createElement('input');
       inp.type='date'; inp.dataset.field=fname;
       inp.value = state.formValues[fname] ?? '';
       inp.addEventListener('input', e=>{ state.formValues[fname]=e.target.value; });
-      field.appendChild(inp);
+      dateWrap.appendChild(inp);
+      field.appendChild(dateWrap);
       if(fname==='Startdatum'){
         const nb = document.createElement('button'); nb.type='button'; nb.className='now-btn'; nb.textContent='Nu';
         nb.addEventListener('click', ()=>{ inp.value = nowDateStr(); state.formValues[fname]=inp.value; });
         field.appendChild(nb);
       }
     } else if(kind === 'time'){
+      const timeWrap = document.createElement('div');
+      timeWrap.className = 'native-input-clip';
       const inp = document.createElement('input');
       inp.type='time'; inp.dataset.field=fname;
       inp.value = state.formValues[fname] ?? '';
       inp.addEventListener('input', e=>{ state.formValues[fname]=e.target.value; });
-      field.appendChild(inp);
+      timeWrap.appendChild(inp);
+      field.appendChild(timeWrap);
       if(fname==='Starttid'){
         const nb = document.createElement('button'); nb.type='button'; nb.className='now-btn'; nb.textContent='Nu';
         nb.addEventListener('click', ()=>{ inp.value = nowTimeStr(); state.formValues[fname]=inp.value; });
@@ -1944,7 +2055,7 @@ function renderMedobsChips(){
 async function saveEntry(sendToReported=false){
   const cat = state.category;
   const realCat = fieldCategoryFor(cat);
-  if(cat === BELAGG_CATEGORY && !String(state.formValues['Samlings-nummer']||'').trim()){
+  if(cat === BELAGG_CATEGORY && state.editingId == null && !String(state.formValues['Samlings-nummer']||'').trim()){
     state.formValues['Samlings-nummer'] = await getNextBelaggNumber();
   }
   const missingRequired = [];
@@ -2264,7 +2375,8 @@ async function renderLinksList(){
   `).join('');
   el.querySelectorAll('[data-action="open"]').forEach(n=>n.addEventListener('click', ()=>{
     const l = list[Number(n.dataset.i)];
-    if(l && l.url) window.open(l.url, '_blank', 'noopener');
+    if(!l || !l.url) return;
+    window.open(l.url, '_blank', 'noopener');
   }));
   el.querySelectorAll('[data-action="edit"]').forEach(n=>n.addEventListener('click', ()=>{
     const i = Number(n.dataset.i);
@@ -2292,7 +2404,6 @@ document.getElementById('linkSaveBtn').addEventListener('click', async ()=>{
   const name = nameInp.value.trim();
   let url = urlInp.value.trim();
   if(!name || !url){ showToast('Ange b\u00e5de namn och l\u00e4nk.'); return; }
-  if(!/^https?:\/\//i.test(url)) url = 'https://' + url;
   const list = await getLinks();
   if(state.editingLinkIndex != null && list[state.editingLinkIndex]){
     list[state.editingLinkIndex] = {name, url};
